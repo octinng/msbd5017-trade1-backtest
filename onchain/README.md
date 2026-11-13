@@ -23,8 +23,9 @@ on-chain lets a reader ask "is this digest committed?" without replaying history
 ```
 contracts/DigestRegistry.sol   contract
 test/DigestRegistry.ts         Hardhat + mocha tests (local simulated chain only)
-scripts/deploy-registry.ts     deploy and print address, tx, gas
-scripts/register-digest.ts     register the manifest digest in a deployed registry
+scripts/deploy-and-register.ts deploy, register the manifest digest, write the receipt
+scripts/deploy-registry.ts     deploy only
+scripts/register-digest.ts     register in an existing registry
 scripts/gas-comparison.ts      deploy + register gas against the calldata anchor
 abi/DigestRegistry.json        ABI used by the Python verifier
 query_registry.py              read-only lookup against Sepolia
@@ -59,20 +60,30 @@ The registry buys queryable state and an enforcing contract, not lower cost.
 ## Sepolia deployment
 
 The contract is not deployed yet. The interim commitment is the calldata transaction
-above, and `manifest.py --tx <hash>` verifies against it. Deploying the registry is a
-separate step that needs an explicitly authorized transaction:
+above, and `manifest.py --tx <hash>` verifies against it. Deploying the registry spends
+two testnet transactions and must be authorized explicitly:
 
 ```shell
-npx hardhat keystore set SEPOLIA_RPC_URL
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-npx hardhat run scripts/deploy-registry.ts --network sepolia
+# both variables are read at run time; nothing is written to the repository
+export SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+read -s -p "SEPOLIA_PRIVATE_KEY: " SEPOLIA_PRIVATE_KEY && echo && export SEPOLIA_PRIVATE_KEY
+
+npx hardhat run scripts/deploy-and-register.ts --network sepolia
 ```
 
-Then register and query:
+The script refuses to run if the chain is not Sepolia or if
+`onchain/deployments/sepolia.json` already exists, then deploys, registers the manifest
+digest from `results/manifest_v1.sha256`, and writes the receipt with both transactions,
+block numbers and gas.
+
+`deploy-registry.ts` and `register-digest.ts` remain available for deploying and
+registering as separate steps.
+
+Verify the result without sending anything:
 
 ```shell
-REGISTRY_ADDRESS=0x... npx hardhat run scripts/register-digest.ts --network sepolia
-python query_registry.py --address 0x...
+python query_registry.py                 # address is read from deployments/sepolia.json
+python query_registry.py --address 0x... # explicit address
 ```
 
 Keys are read from the Hardhat keystore or the environment at run time and are never

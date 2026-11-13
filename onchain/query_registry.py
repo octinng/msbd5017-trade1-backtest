@@ -35,6 +35,16 @@ def anchor_receipt() -> dict | None:
         return None
 
 
+def deployment_record() -> dict | None:
+    path = HERE / "deployments" / "sepolia.json"
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--address", default=os.environ.get("REGISTRY_ADDRESS", ""),
@@ -61,6 +71,13 @@ def main() -> int:
             raise SystemExit("本地回执的摘要与当前 manifest 摘要不一致。")
 
     address = args.address.strip()
+    if not address:
+        record = deployment_record()
+        if record is not None:
+            if record.get("digest") != digest:
+                raise SystemExit("部署记录里的摘要与当前 manifest 摘要不一致。")
+            address = str(record.get("address", ""))
+            print(f"deployment  {address} (from onchain/deployments/sepolia.json)")
     if not address:
         print("REGISTRY_ADDRESS 未设置：合约尚未部署，跳过链上查询。")
         return 0
