@@ -1,0 +1,310 @@
+# -*- coding: utf-8 -*-
+"""Build the interim report from verified result tables and figures."""
+
+from pathlib import Path
+
+import pandas as pd
+from docx import Document
+from docx.enum.section import WD_SECTION
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Mm, Pt, RGBColor
+
+ROOT = Path(__file__).resolve().parent
+RESULTS = ROOT / "results"
+FIGURES = ROOT / "report" / "figures"
+OUTPUT = ROOT / "report" / "MSBD5017_Trade1_Interim_Report.docx"
+
+summary = pd.read_csv(RESULTS / "summary.csv")
+comparison = pd.read_csv(RESULTS / "stop_loss_comparison.csv")
+strategies = ["buy_and_hold_SPY", "equal_weight_monthly", "tsmom_12m", "inverse_volatility"]
+labels = {
+    "buy_and_hold_SPY": "SPY buy-and-hold",
+    "equal_weight_monthly": "Equal weight",
+    "tsmom_12m": "Time-series momentum",
+    "inverse_volatility": "Inverse volatility",
+}
+
+doc = Document()
+section = doc.sections[0]
+section.page_width = Mm(210)
+section.page_height = Mm(297)
+section.top_margin = Mm(20)
+section.bottom_margin = Mm(20)
+section.left_margin = Mm(22)
+section.right_margin = Mm(22)
+section.different_first_page_header_footer = True
+
+styles = doc.styles
+styles["Normal"].font.name = "Times New Roman"
+styles["Normal"].font.size = Pt(10.5)
+styles["Normal"].paragraph_format.space_after = Pt(6)
+styles["Normal"].paragraph_format.line_spacing = 1.12
+for name, size, color in [("Title", 24, "17365D"), ("Heading 1", 16, "17365D"), ("Heading 2", 12, "2F5597")]:
+    styles[name].font.name = "Times New Roman"
+    styles[name].font.size = Pt(size)
+    styles[name].font.color.rgb = RGBColor.from_string(color)
+    styles[name].font.bold = True
+    styles[name].paragraph_format.keep_with_next = True
+styles["Heading 1"].paragraph_format.space_before = Pt(12)
+styles["Heading 1"].paragraph_format.space_after = Pt(6)
+styles["Heading 2"].paragraph_format.space_before = Pt(9)
+styles["Heading 2"].paragraph_format.space_after = Pt(4)
+
+header = section.header.paragraphs[0]
+header.text = "MSBD5017  |  Track – Trade, Topic 1  |  Interim Report"
+header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+header.runs[0].font.size = Pt(8.5)
+header.runs[0].font.color.rgb = RGBColor(100, 100, 100)
+footer = section.footer.paragraphs[0]
+footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+run = footer.add_run()
+begin = OxmlElement("w:fldChar")
+begin.set(qn("w:fldCharType"), "begin")
+instr = OxmlElement("w:instrText")
+instr.set(qn("xml:space"), "preserve")
+instr.text = "PAGE"
+end = OxmlElement("w:fldChar")
+end.set(qn("w:fldCharType"), "end")
+run._r.extend([begin, instr, end])
+
+doc.core_properties.title = "Blockchain-Anchored Multi-Strategy Portfolio Back-testing and Execution Framework"
+doc.core_properties.subject = "MSBD5017 Interim Project Report"
+doc.core_properties.author = "LI XINYA; WU XINYI; XIONG SI"
+
+
+def add_text(text, bold_lead=None):
+    p = doc.add_paragraph()
+    if bold_lead and text.startswith(bold_lead):
+        p.add_run(bold_lead).bold = True
+        p.add_run(text[len(bold_lead):])
+    else:
+        p.add_run(text)
+    return p
+
+
+def add_bullets(items):
+    for item in items:
+        doc.add_paragraph(item, style="List Bullet")
+
+
+def shade(cell, fill):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:fill"), fill)
+    tc_pr.append(shd)
+
+
+def add_table(headers, rows, widths=None):
+    table = doc.add_table(rows=1, cols=len(headers))
+    table.style = "Table Grid"
+    table.autofit = True
+    for i, text in enumerate(headers):
+        cell = table.rows[0].cells[i]
+        cell.text = str(text)
+        shade(cell, "D9EAF7")
+        for run in cell.paragraphs[0].runs:
+            run.bold = True
+            run.font.size = Pt(9)
+    for row in rows:
+        cells = table.add_row().cells
+        for i, value in enumerate(row):
+            cells[i].text = str(value)
+            for run in cells[i].paragraphs[0].runs:
+                run.font.size = Pt(9)
+    if widths:
+        for row in table.rows:
+            for i, width in enumerate(widths):
+                row.cells[i].width = Inches(width)
+    doc.add_paragraph().paragraph_format.space_after = Pt(0)
+    return table
+
+
+def add_figure(filename, caption, width=6.55):
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.add_run().add_picture(str(FIGURES / filename), width=Inches(width))
+    cap = doc.add_paragraph(caption)
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.runs[0].italic = True
+    cap.runs[0].font.size = Pt(9)
+    cap.paragraph_format.space_after = Pt(8)
+
+
+def pct(value):
+    return f"{value * 100:.2f}%"
+
+
+def pp(value):
+    return f"{value * 100:+.2f}"
+
+
+for _ in range(3):
+    doc.add_paragraph()
+p = doc.add_paragraph("MSBD5017")
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.runs[0].font.size = Pt(16)
+p.runs[0].font.bold = True
+p.runs[0].font.color.rgb = RGBColor.from_string("2F5597")
+p = doc.add_paragraph("Interim Project Report")
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.runs[0].font.size = Pt(18)
+p.runs[0].font.bold = True
+p = doc.add_paragraph("Blockchain-Anchored Multi-Strategy Portfolio\nBack-testing and Execution Framework")
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.style = styles["Title"]
+p = doc.add_paragraph("Track – Trade, Topic 1")
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.runs[0].font.size = Pt(13)
+doc.add_paragraph()
+add_table(["Team member", "Student ID"], [["LI, XINYA", "21322528"], ["WU, XINYI", "21316684"], ["XIONG, SI", "21312547"]], [2.8, 2.0])
+p = doc.add_paragraph("November 2026")
+p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+p.runs[0].font.size = Pt(11)
+doc.add_page_break()
+
+doc.add_heading("Executive Summary", level=1)
+add_text("This project investigates whether a conventional multi-strategy portfolio back-test can be made independently reproducible and tamper-evident by combining deterministic run records with blockchain-anchored SHA-256 digests. The primary research object is the audit framework, not the identification of a trading strategy with the highest in-sample return.")
+add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, and a Sepolia anchoring script. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine. Five types of in-memory tampering produce different digests.")
+add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. Real Sepolia broadcasting and reproduction on a second physical computer remain pending.")
+
+doc.add_heading("1. Research Question and Scope", level=1)
+doc.add_heading("1.1 Core research question", level=2)
+add_text("When every back-test run is represented by a structured record whose cryptographic hash is anchored on a public blockchain, can a third party use the published code, frozen input data and on-chain digest to reproduce the reported results and detect post-hoc modification of the specification or metrics?")
+doc.add_heading("1.2 Research boundaries", level=2)
+add_bullets([
+    "Daily, long-only portfolios without leverage, short selling, derivatives or intraday execution.",
+    "Six liquid US ETFs: SPY, QQQ, IWM, EFA, TLT and GLD.",
+    "Three portfolio rules: equal weight, 12-month time-series momentum and inverse-volatility weighting. SPY buy-and-hold is the external benchmark.",
+    "Simulated rebalancing only; no brokerage connectivity, real capital, exchange order routing or mainnet deployment.",
+    "Off-chain storage of full data, code, daily series and run records. Only a 32-byte digest is intended for on-chain calldata.",
+    "The blockchain is used to establish the existence and integrity of a run record, not to prove that the data are accurate or that a strategy is profitable.",
+])
+
+doc.add_heading("2. Data and Experimental Protocol", level=1)
+doc.add_heading("2.1 Data and evaluation windows", level=2)
+add_text("The frozen input files contain Yahoo Finance dividend-adjusted daily closing prices. The aligned panel has 5,282 common trading sessions from 3 January 2005 to 30 December 2025. Data before 2014 provide signal warm-up history. The full descriptive evaluation window is 2014–2025, with 3,017 daily return observations.")
+add_table(["Window", "Requested dates", "Role"], [
+    ["Full", "2014-01-01 to 2025-12-31", "Descriptive full-sample results"],
+    ["Development", "2014-01-01 to 2019-12-31", "Rule development and diagnostics"],
+    ["Validation", "2020-01-01 to 2022-12-31", "Stress and robustness comparison"],
+    ["Holdout", "2023-01-01 to 2025-12-31", "Final reserved evaluation"],
+], [1.2, 2.4, 2.7])
+add_text("All experiment configurations were defined in a single JSON plan before the stop-loss results were generated. The full factorial design covers four portfolios, four one-way cost assumptions (0, 5, 10 and 25 bp), and four stop-loss settings (off, 10%, 15% and 20%). This gives 64 runs and 256 window-level evaluations.")
+doc.add_heading("2.2 Execution and accounting assumptions", level=2)
+add_bullets([
+    "A signal computed at the close of session t is executed at the close of session t+1. The new position begins earning returns in the following session.",
+    "Holdings drift with asset returns between rebalances. Turnover is the sum of absolute differences between target and drifted weights.",
+    "Transaction cost is deducted multiplicatively as turnover multiplied by the one-way cost rate. Stop-loss liquidation and re-entry also incur this cost.",
+    "Uninvested weights are held as cash with a zero return. The Sharpe ratio uses a zero risk-free rate and annualises daily statistics by 252 sessions.",
+    "Reported metrics include CAGR, annualised volatility, Sharpe ratio, maximum drawdown, annual turnover, average actual cash weight, Calmar ratio and stop-event counts.",
+])
+
+doc.add_heading("3. Strategy Definitions and System Design", level=1)
+doc.add_heading("3.1 Portfolio rules", level=2)
+add_table(["Portfolio", "Rule"], [
+    ["Equal weight", "Each ETF receives 1/6 at inception and at each month-end signal."],
+    ["Time-series momentum", "An ETF receives 1/6 when its 252-session return is positive; otherwise that allocation remains in cash."],
+    ["Inverse volatility", "Weights are proportional to 1 divided by the 63-session standard deviation of daily returns and sum to one."],
+    ["SPY benchmark", "Buy SPY at inception and hold without subsequent rebalancing."],
+], [1.55, 4.95])
+add_text("Inverse-volatility weighting is not full risk parity. It uses only each asset's own volatility and ignores the covariance matrix; full risk parity would instead target equal risk contributions while accounting for correlations.")
+doc.add_heading("3.2 Audit workflow", level=2)
+add_figure("verification_workflow.png", "Figure 1. Deterministic back-test, run-record hashing and independent verification workflow.")
+add_text("Each run record stores the strategy and parameters, execution and stop-loss rules, cost assumption, evaluation windows, input-panel dimensions, per-file data fingerprint, code and configuration fingerprint, Python and package versions, and rounded performance metrics. JSON keys are sorted, separators are fixed and numeric metrics are stored as fixed-precision strings before SHA-256 hashing.")
+
+doc.add_heading("4. Baseline Results", level=1)
+add_text("The baseline uses a one-day execution delay and a 5 bp one-way transaction cost, with no stop-loss. These results describe the fixed test cases and are not evidence of a universally superior investment strategy.")
+baseline = summary[(summary["cost_bps"] == 5.0) & summary["stop_threshold"].isna() & (summary["window"] == "full")].set_index("strategy")
+rows = []
+for strategy in strategies:
+    row = baseline.loc[strategy]
+    rows.append([labels[strategy], pct(row["cagr"]), pct(row["volatility"]), f"{row['sharpe']:.3f}", pct(row["max_drawdown"]), f"{row['annual_turnover']:.2f}", pct(row["avg_cash"])])
+add_table(["Portfolio", "CAGR", "Volatility", "Sharpe", "Max DD", "Turnover", "Cash"], rows, [1.45, 0.7, 0.75, 0.65, 0.75, 0.75, 0.65])
+add_figure("baseline_nav.png", "Figure 2. Baseline NAV over the full descriptive window.")
+add_text("SPY has the highest full-sample CAGR but also the deepest drawdown. Inverse volatility has the highest Sharpe ratio among the three portfolio rules. Time-series momentum has the shallowest baseline drawdown and the lowest volatility, but its CAGR is substantially lower and its average cash allocation is approximately 29.35%.")
+add_figure("baseline_drawdown.png", "Figure 3. Baseline drawdowns over the full descriptive window.")
+
+doc.add_heading("5. Transaction-Cost Sensitivity", level=1)
+add_figure("cost_sensitivity.png", "Figure 4. Full-sample CAGR under alternative one-way transaction costs.")
+full = summary[(summary["window"] == "full") & summary["stop_threshold"].isna()]
+pivot = full.pivot(index="strategy", columns="cost_bps", values="cagr")
+cost_rows = [[labels[strategy], pp(pivot.loc[strategy, 25.0] - pivot.loc[strategy, 0.0])] for strategy in strategies]
+add_table(["Portfolio", "CAGR change from 0 to 25 bp (percentage points)"], cost_rows, [2.0, 4.0])
+add_text("The ordering of cost drag is consistent with turnover. Moving from zero to 25 bp reduces CAGR by approximately 0.09 percentage points for equal weight, 0.26 for inverse volatility and 0.38 for time-series momentum. The SPY benchmark is unchanged because its only purchase occurred before the 2014 evaluation window and the evaluation NAV is re-normalised at the window boundary.")
+
+doc.add_heading("6. Stop-Loss Experiments", level=1)
+doc.add_heading("6.1 Pre-specified overlay", level=2)
+add_text("The overlay observes post-cost portfolio NAV at each close. A drawdown from the current investment-cycle peak that reaches the specified threshold generates a liquidation signal. The portfolio moves to cash at the next close, remains in cash for 20 complete trading sessions, and re-enters at the following close using the latest available strategy target. The high-water mark is reset after re-entry. Thresholds of 10%, 15% and 20% are reported without selecting a single winner.")
+doc.add_heading("6.2 Paired results", level=2)
+stop10 = comparison[(comparison["cost_bps"] == 5.0) & (comparison["stop_threshold"] == 0.10) & comparison["window"].isin(["validation", "holdout"])]
+stop_rows = []
+for strategy in strategies:
+    validation = stop10[(stop10["strategy"] == strategy) & (stop10["window"] == "validation")].iloc[0]
+    holdout = stop10[(stop10["strategy"] == strategy) & (stop10["window"] == "holdout")].iloc[0]
+    stop_rows.append([labels[strategy], pp(validation["mdd_improvement"]), pp(validation["cagr_change"]), pp(holdout["mdd_improvement"]), pp(holdout["cagr_change"])])
+add_table(["Portfolio", "Val. MDD improvement", "Val. CAGR change", "Holdout MDD improvement", "Holdout CAGR change"], stop_rows, [1.45, 1.25, 1.15, 1.35, 1.25])
+add_text("Values are percentage-point changes relative to the same strategy, cost and window without a stop. Positive drawdown improvement means a shallower maximum drawdown; negative CAGR change means a return loss.")
+add_figure("stop_loss_tradeoff.png", "Figure 5. Validation and holdout trade-offs for all stop-loss thresholds.", width=6.7)
+add_text("The 10% stop improves both CAGR and maximum drawdown for SPY in the validation and holdout windows, but this pattern does not generalise to the portfolio rules. Equal weight loses return with little drawdown benefit. Time-series momentum and inverse volatility reduce validation drawdowns at a return cost, while their holdout drawdowns are almost unchanged and their holdout CAGRs are lower. In the full sample, the 15% and 20% overlays can deepen maximum drawdowns for equal weight, and the 15% overlay also deepens the inverse-volatility drawdown.")
+add_text("The appropriate interim conclusion is therefore negative and methodologically useful: a stop-loss cannot be assumed to improve risk-adjusted performance. Its effect depends on the return path, re-entry rule, threshold, costs and evaluation window.")
+
+doc.add_heading("7. Reproducibility and Blockchain Verification", level=1)
+doc.add_heading("7.1 Completed checks", level=2)
+add_table(["Check", "Current evidence", "Status"], [
+    ["Engine accounting", "Hand-calculated paths for drift, costs, delayed execution, liquidation and re-entry", "Passed"],
+    ["Strategy constraints", "Weight bounds, unchanged targets between decisions and truncation checks", "Passed"],
+    ["Deterministic reproduction", "64 of 64 records recomputed field by field", "Passed"],
+    ["Fresh-directory process", "64 of 64 records reproduced after copying the package to a new local directory", "Passed"],
+    ["Tamper detection", "Metric, cost, data fingerprint, strategy parameter and stop-loss parameter changes", "All detected"],
+    ["Sepolia connectivity", "Read-only RPC returned chain ID 11155111", "Passed"],
+    ["Second-computer audit", "Independent reproduction on a separate physical machine", "Pending"],
+    ["On-chain anchor", "Broadcast, confirmation and calldata verification for formal records", "Pending"],
+], [1.45, 4.15, 0.85])
+doc.add_heading("7.2 Interpretation of the evidence", level=2)
+add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. They do not yet constitute the planned third-computer audit or an on-chain timestamp. Once broadcast, the Sepolia record will show that a particular digest existed in a confirmed transaction. It will not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy.")
+
+doc.add_heading("8. Limitations", level=1)
+add_bullets([
+    "Adjusted-close execution is a transparent daily proxy rather than a full open, VWAP, bid–ask spread or market-impact model.",
+    "Cash earns zero and the Sharpe ratio uses a zero risk-free rate; alternative cash-rate conventions may change comparisons, especially for time-series momentum.",
+    "The six-ETF universe is fixed using currently liquid instruments and does not model historical universe selection or survivorship.",
+    "The stop-loss grid creates multiple comparisons. No statistical significance or bootstrap confidence interval is claimed at this stage.",
+    "Inverse volatility is only a simple risk-weighting baseline; it does not establish the performance of full covariance-based risk parity.",
+    "Fresh-directory reproduction on one computer is weaker than reproduction in an independently configured environment on another computer.",
+    "No formal run has yet been anchored on Sepolia, so the current evidence remains off-chain.",
+])
+
+doc.add_heading("9. Work Plan to the Final Report", level=1)
+add_table(["Priority", "Task", "Expected output"], [
+    ["1", "Reproduce the frozen package on a second computer with the recorded Python and package versions", "Independent audit log and environment comparison"],
+    ["2", "Broadcast the approved formal digests to Sepolia and wait for confirmation", "Transaction receipts and independently verified calldata"],
+    ["3", "Complete limited robustness checks without further optimising for the holdout window", "Execution and stop-loss sensitivity tables"],
+    ["4", "Consolidate figures, negative results, limitations and verification evidence", "Final report and reproducible result package"],
+], [0.65, 3.9, 2.0])
+add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and on-chain verification, which are the central deliverables of this project.")
+
+doc.add_heading("10. Interim Conclusion", level=1)
+add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and confirmed Sepolia anchoring rather than expanding the strategy search.")
+
+doc.add_heading("Appendix A. Reproduction Commands", level=1)
+add_text("The experiment package uses Python 3.12.4, NumPy 1.26.4 and pandas 2.2.2 for the recorded runs. The core commands are:")
+for command in ["python run_experiments.py", "python verify_run.py", "python verify_run.py --check-chain"]:
+    p = doc.add_paragraph()
+    run = p.add_run(command)
+    run.font.name = "Courier New"
+    run.font.size = Pt(10)
+add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third additionally checks any stored anchor receipts against Sepolia transaction data. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
+
+doc.add_heading("Appendix B. Result Package", level=1)
+add_bullets([
+    "64 canonical run-record JSON files and 64 SHA-256 sidecar files.",
+    "64 daily CSV files containing NAV, returns, drawdowns, turnover, rebalance flags, stop events, cash and asset weights.",
+    "One 256-row window-level summary table and one paired stop-loss comparison table.",
+    "A frozen experiment configuration, dependency specification, data and code fingerprints, verification script and Sepolia anchoring script.",
+])
+
+OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+doc.save(OUTPUT)
+print(OUTPUT)
