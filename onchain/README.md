@@ -46,22 +46,31 @@ the same one already committed on Sepolia.
 
 ## Measured gas
 
-Local simulated chain, Hardhat 3.18.1, solc 0.8.34:
+Sepolia, 2026-11-13 (transactions listed below):
 
 | Operation | Gas |
 | --- | --- |
-| Deploy `DigestRegistry` | 700,552 |
-| `register` (one digest) | 93,962 |
-| Calldata anchor (Sepolia, measured) | 17,048 |
+| Deploy `DigestRegistry` | 4,845,716 |
+| `register` (one digest) | 352,022 |
+| Calldata anchor (2026-11-12) | 17,048 |
 
-Registering costs 5.51x the calldata anchor; deployment adds a one-time 700,552 gas.
-The registry buys queryable state and an enforcing contract, not lower cost.
+Registering costs 20.6x the calldata anchor, and deployment is a one-time 4.8M gas
+transaction. The local simulated chain reports 700,552 and 93,962 for the same
+bytecode; Sepolia's current fork prices state creation far above that schedule, so the
+on-chain values are the ones that were actually paid.
 
 ## Sepolia deployment
 
-The contract is not deployed yet. The interim commitment is the calldata transaction
-above, and `manifest.py --tx <hash>` verifies against it. Deploying the registry spends
-two testnet transactions and must be authorized explicitly:
+Deployed and registered on 2026-11-13:
+
+- contract `0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E`
+- deploy tx `0xac8adf3df1d09730cccf024bc767548827108a84037185c78838ef3260cad33b`, block 12125187
+- register tx `0x171978015c652e279de779381706bb703f8f52d7841f479f4d6e44998e9e1477`, block 12125188
+- receipt `onchain/deployments/sepolia.json`
+
+The registered digest `8531dd81...5692` is the same manifest digest committed by the
+calldata anchor in `results/anchors/manifest_v1.anchor.json`. Redeploying spends two
+new transactions and must be authorized explicitly:
 
 ```shell
 # both variables are read at run time; nothing is written to the repository
