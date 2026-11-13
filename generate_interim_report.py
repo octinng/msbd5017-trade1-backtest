@@ -167,7 +167,7 @@ doc.add_page_break()
 doc.add_heading("Executive Summary", level=1)
 add_text("This project investigates whether a conventional multi-strategy portfolio back-test can be made independently reproducible and tamper-evident by combining deterministic run records with blockchain-anchored SHA-256 digests. The primary research object is the audit framework, not the identification of a trading strategy with the highest in-sample return.")
 add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, and a Sepolia anchoring script. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine. Five types of in-memory tampering produce different digests.")
-add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. Real Sepolia broadcasting and reproduction on a second physical computer remain pending.")
+add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. The complete result set is committed by one confirmed Sepolia transaction, while reproduction on a second physical computer remains pending.")
 
 doc.add_heading("1. Research Question and Scope", level=1)
 doc.add_heading("1.1 Core research question", level=2)
@@ -178,7 +178,7 @@ add_bullets([
     "Six liquid US ETFs: SPY, QQQ, IWM, EFA, TLT and GLD.",
     "Three portfolio rules: equal weight, 12-month time-series momentum and inverse-volatility weighting. SPY buy-and-hold is the external benchmark.",
     "Simulated rebalancing only; no brokerage connectivity, real capital, exchange order routing or mainnet deployment.",
-    "Off-chain storage of full data, code, daily series and run records. Only a 32-byte digest is intended for on-chain calldata.",
+    "Off-chain storage of full data, code, daily series and run records. Only a 32-byte manifest digest is placed in on-chain calldata.",
     "The blockchain is used to establish the existence and integrity of a run record, not to prove that the data are accurate or that a strategy is profitable.",
 ])
 
@@ -259,11 +259,12 @@ add_table(["Check", "Current evidence", "Status"], [
     ["Fresh-directory process", "64 of 64 records reproduced after copying the package to a new local directory", "Passed"],
     ["Tamper detection", "Metric, cost, data fingerprint, strategy parameter and stop-loss parameter changes", "All detected"],
     ["Sepolia connectivity", "Read-only RPC returned chain ID 11155111", "Passed"],
+    ["Manifest coverage", "One digest covers 64 records, 128 CSV artifacts, code and data fingerprints", "Passed"],
+    ["Sepolia anchor", "Zero-value transaction 0x0cbd…6cfd at block 12124523; calldata and receipt verified", "Passed"],
     ["Second-computer audit", "Independent reproduction on a separate physical machine", "Pending"],
-    ["On-chain anchor", "Broadcast, confirmation and calldata verification for formal records", "Pending"],
 ], [1.45, 4.15, 0.85])
 doc.add_heading("7.2 Interpretation of the evidence", level=2)
-add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. They do not yet constitute the planned third-computer audit or an on-chain timestamp. Once broadcast, the Sepolia record will show that a particular digest existed in a confirmed transaction. It will not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy.")
+add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. The manifest digest 8531dd…5692 is recorded in Sepolia transaction 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd, confirmed in block 12124523 with zero value and the digest as calldata. This establishes that the published package existed by that block. It does not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy, and the second-computer audit remains pending.")
 
 doc.add_heading("8. Limitations", level=1)
 add_bullets([
@@ -273,36 +274,37 @@ add_bullets([
     "The stop-loss grid creates multiple comparisons. No statistical significance or bootstrap confidence interval is claimed at this stage.",
     "Inverse volatility is only a simple risk-weighting baseline; it does not establish the performance of full covariance-based risk parity.",
     "Fresh-directory reproduction on one computer is weaker than reproduction in an independently configured environment on another computer.",
-    "No formal run has yet been anchored on Sepolia, so the current evidence remains off-chain.",
+    "The Sepolia anchor commits one manifest digest; it establishes existence and timing, not the accuracy of the underlying data or code.",
 ])
 
 doc.add_heading("9. Work Plan to the Final Report", level=1)
 add_table(["Priority", "Task", "Expected output"], [
     ["1", "Reproduce the frozen package on a second computer with the recorded Python and package versions", "Independent audit log and environment comparison"],
-    ["2", "Broadcast the approved formal digests to Sepolia and wait for confirmation", "Transaction receipts and independently verified calldata"],
+    ["2", "Verify the confirmed Sepolia anchor from an independent environment", "Independent calldata and receipt check"],
     ["3", "Complete limited robustness checks without further optimising for the holdout window", "Execution and stop-loss sensitivity tables"],
     ["4", "Consolidate figures, negative results, limitations and verification evidence", "Final report and reproducible result package"],
 ], [0.65, 3.9, 2.0])
-add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and on-chain verification, which are the central deliverables of this project.")
+add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and the confirmed on-chain anchor, which are the central deliverables of this project.")
 
 doc.add_heading("10. Interim Conclusion", level=1)
-add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and confirmed Sepolia anchoring rather than expanding the strategy search.")
+add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and extending the confirmed anchor to a minimal registry contract rather than expanding the strategy search.")
 
 doc.add_heading("Appendix A. Reproduction Commands", level=1)
 add_text("The experiment package uses Python 3.12.4, NumPy 1.26.4 and pandas 2.2.2 for the recorded runs. The core commands are:")
-for command in ["python run_experiments.py", "python verify_run.py", "python verify_run.py --check-chain"]:
+for command in ["python run_experiments.py", "python verify_run.py", "python manifest.py --tx 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd"]:
     p = doc.add_paragraph()
     run = p.add_run(command)
     run.font.name = "Courier New"
     run.font.size = Pt(10)
-add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third additionally checks any stored anchor receipts against Sepolia transaction data. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
+add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third verifies the confirmed Sepolia transaction against the manifest digest. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
 
 doc.add_heading("Appendix B. Result Package", level=1)
 add_bullets([
     "64 canonical run-record JSON files and 64 SHA-256 sidecar files.",
-    "64 daily CSV files containing NAV, returns, drawdowns, turnover, rebalance flags, stop events, cash and asset weights.",
+    "64 primary-window daily CSV files and 64 full-panel log CSV files containing NAV, returns, drawdowns, turnover, rebalance flags, stop events, cash and asset weights.",
     "One 256-row window-level summary table and one paired stop-loss comparison table.",
     "A frozen experiment configuration, dependency specification, data and code fingerprints, verification script and Sepolia anchoring script.",
+    "One all-experiment manifest digest, its confirmed Sepolia receipt and the verification commands.",
 ])
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)

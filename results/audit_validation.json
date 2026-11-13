@@ -12,7 +12,21 @@
     "sha256": "8531dd814dc22c008042e030763faa19886fc8026e595767509b4a99b9515692",
     "n_records": 64,
     "scope": "all 64 record digests, both CSV artifact digests per run, code and data fingerprints, and summary.csv digest",
-    "anchor_mode": "one zero-value Sepolia self-transfer carrying this 32-byte digest"
+    "anchor_mode": "one zero-value Sepolia transaction carrying this 32-byte digest to a public burn address"
+  },
+  "chain_anchor": {
+    "tx": "0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd",
+    "block_number": 12124523,
+    "block_hash": "0x5cb81f932875af30cbc4ea209891aded51a83e288f721e94ba0a673eb299ff6f",
+    "block_timestamp": 1794555456,
+    "from": "0xfc49a3FFFF36c69Da6f081d6d1389a15Af54C350",
+    "to": "0x000000000000000000000000000000000000dEaD",
+    "value_wei": 0,
+    "digest": "8531dd814dc22c008042e030763faa19886fc8026e595767509b4a99b9515692",
+    "status": 1,
+    "gas_used": 17048,
+    "receipt": "results/anchors/manifest_v1.anchor.json",
+    "explorer": "https://sepolia.etherscan.io/tx/0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd"
   },
   "frozen_environment": {
     "path": "D:\\VirtualEnvs\\msbd5017",
@@ -47,8 +61,9 @@
     "anchor_selection_offline_tests": "passed with network and environment access forbidden",
     "anchor_cli_real_record_preview": "blocked by local permission classifier; not retried",
     "read_only_rpc_preflight": "2026-11-13; chain_id 11155111; block 12123478; no key material read",
-    "actual_transactions_broadcast": 0,
-    "anchor_receipts_present": 0
+    "manifest_anchor_confirmed": "2026-11-13; chain_id 11155111; block 12124523; value 0; calldata equals manifest digest; receipt status 1",
+    "actual_transactions_broadcast": 1,
+    "anchor_receipts_present": 1
   },
   "representative_records": [
     {
@@ -68,8 +83,9 @@
     "This JSON is a local diagnostic summary, not independently anchored evidence.",
     "Fresh-directory verification used the same physical machine and the same frozen environment.",
     "The v2 snapshot comparison is numeric, not byte-level, for 32 of 64 primary-window CSVs.",
-    "Chain verification tests used mock RPC responses; no real Sepolia anchor was created.",
-    "An expected digest supplied from a replaceable local sidecar is not an independent historical commitment.",
-    "A real second-machine audit and explicitly authorized Sepolia anchoring remain pending."
+    "Earlier chain verification tests used mock RPC responses; the manifest anchor itself was verified against Sepolia RPC.",
+    "The anchor establishes that the manifest existed by the anchor block; it does not prove data accuracy or code correctness.",
+    "Individual run-record digests are bound to the anchored manifest rather than anchored separately.",
+    "A real second-machine audit remains pending."
   ]
 }
