@@ -166,8 +166,8 @@ doc.add_page_break()
 
 doc.add_heading("Executive Summary", level=1)
 add_text("This project investigates whether a conventional multi-strategy portfolio back-test can be made independently reproducible and tamper-evident by combining deterministic run records with blockchain-anchored SHA-256 digests. The primary research object is the audit framework, not the identification of a trading strategy with the highest in-sample return.")
-add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, and a Sepolia anchoring script. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine. Five types of in-memory tampering produce different digests.")
-add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. The complete result set is committed by one confirmed Sepolia transaction, while reproduction on a second physical computer remains pending.")
+add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, a Sepolia anchoring script and a minimal ownerless registry contract. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine. Five types of in-memory tampering produce different digests.")
+add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. The complete result set is committed by one confirmed Sepolia calldata transaction, and the same digest is registered in a deployed registry contract, while reproduction on a second physical computer remains pending.")
 
 doc.add_heading("1. Research Question and Scope", level=1)
 doc.add_heading("1.1 Core research question", level=2)
@@ -178,7 +178,7 @@ add_bullets([
     "Six liquid US ETFs: SPY, QQQ, IWM, EFA, TLT and GLD.",
     "Three portfolio rules: equal weight, 12-month time-series momentum and inverse-volatility weighting. SPY buy-and-hold is the external benchmark.",
     "Simulated rebalancing only; no brokerage connectivity, real capital, exchange order routing or mainnet deployment.",
-    "Off-chain storage of full data, code, daily series and run records. Only a 32-byte manifest digest is placed in on-chain calldata.",
+    "Off-chain storage of full data, code, daily series and run records. Only a 32-byte manifest digest is published on-chain, first as calldata in a zero-value transaction and then as contract state in an ownerless registry.",
     "The blockchain is used to establish the existence and integrity of a run record, not to prove that the data are accurate or that a strategy is profitable.",
 ])
 
@@ -212,7 +212,7 @@ add_table(["Portfolio", "Rule"], [
 add_text("Inverse-volatility weighting is not full risk parity. It uses only each asset's own volatility and ignores the covariance matrix; full risk parity would instead target equal risk contributions while accounting for correlations.")
 doc.add_heading("3.2 Audit workflow", level=2)
 add_figure("verification_workflow.png", "Figure 1. Deterministic back-test, run-record hashing and independent verification workflow.")
-add_text("Each run record stores the strategy and parameters, execution and stop-loss rules, cost assumption, evaluation windows, input-panel dimensions, per-file data fingerprint, code and configuration fingerprint, Python and package versions, and rounded performance metrics. JSON keys are sorted, separators are fixed and numeric metrics are stored as fixed-precision strings before SHA-256 hashing.")
+add_text("Each run record stores the strategy and parameters, execution and stop-loss rules, cost assumption, evaluation windows, input-panel dimensions, per-file data fingerprint, code and configuration fingerprint, Python and package versions, and rounded performance metrics. JSON keys are sorted, separators are fixed and numeric metrics are stored as fixed-precision strings before SHA-256 hashing. The same digest can additionally be registered in an ownerless contract, which stores the registrant, block number and timestamp and rejects a second registration of the same digest.")
 
 doc.add_heading("4. Baseline Results", level=1)
 add_text("The baseline uses a one-day execution delay and a 5 bp one-way transaction cost, with no stop-loss. These results describe the fixed test cases and are not evidence of a universally superior investment strategy.")
@@ -261,10 +261,16 @@ add_table(["Check", "Current evidence", "Status"], [
     ["Sepolia connectivity", "Read-only RPC returned chain ID 11155111", "Passed"],
     ["Manifest coverage", "One digest covers 64 records, 128 CSV artifacts, code and data fingerprints", "Passed"],
     ["Sepolia anchor", "Zero-value transaction 0x0cbd…6cfd at block 12124523; calldata and receipt verified", "Passed"],
+    ["Registry deployment", "DigestRegistry at 0x139D…3F0E; runtime code byte-identical to the compiled artifact", "Passed"],
+    ["Registry registration", "Digest 8531dd…5692 registered in block 12125188; exists and get verified", "Passed"],
     ["Second-computer audit", "Independent reproduction on a separate physical machine", "Pending"],
 ], [1.45, 4.15, 0.85])
 doc.add_heading("7.2 Interpretation of the evidence", level=2)
-add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. The manifest digest 8531dd…5692 is recorded in Sepolia transaction 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd, confirmed in block 12124523 with zero value and the digest as calldata. This establishes that the published package existed by that block. It does not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy, and the second-computer audit remains pending.")
+add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. The manifest digest 8531dd…5692 is recorded in Sepolia transaction 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd, confirmed in block 12124523 with zero value and the digest as calldata. This establishes that the published package existed by that block. It does not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy, and the second-computer audit remains pending. The same digest is also stored in the DigestRegistry contract at 0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E, where exists and get answer directly from contract state, so a reader does not need to replay transaction input.")
+doc.add_heading("7.3 Deployed registry contract", level=2)
+add_text("The calldata anchor proves that a transaction carrying the digest was included, but it does not offer a direct query. DigestRegistry stores the commitment in contract state instead. The contract has no owner, no fees and no upgrade path; a digest can be registered once, with the registrant, block number and timestamp bound permanently, and a second registration of the same digest reverts with a custom error.")
+add_text("The contract was deployed to Sepolia in transaction 0xac8adf3df1d09730cccf024bc767548827108a84037185c78838ef3260cad33b (block 12125187, 4,845,716 gas) at address 0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E. The manifest digest 8531dd…5692 was then registered in transaction 0x171978015c652e279de779381706bb703f8f52d7841f479f4d6e44998e9e1477 (block 12125188, 352,022 gas) under the label msbd5017.manifest.v1. The registrant is 0xfc49…C350, the same account that sent the calldata anchor.")
+add_text("The deployed runtime code is 3,000 bytes and matches the compiled artifact byte for byte. A read-only call returns exists(digest) equal to true, and get(digest) returns the registrant, block number and timestamp recorded in the receipt. The registry is economically heavier than the calldata anchor: one registration costs 352,022 gas against 17,048 for the anchor transaction, a factor of 20.6, and deployment adds a one-time 4,845,716 gas. Sepolia's current gas schedule priced state creation well above the local simulated chain, which reports 93,962 and 700,552 for the same bytecode; the on-chain values are the ones actually paid. The registry therefore adds queryable state and enforced uniqueness, not lower cost, and it records only the digest and its metadata rather than the truth of the underlying results.")
 
 doc.add_heading("8. Limitations", level=1)
 add_bullets([
@@ -274,29 +280,31 @@ add_bullets([
     "The stop-loss grid creates multiple comparisons. No statistical significance or bootstrap confidence interval is claimed at this stage.",
     "Inverse volatility is only a simple risk-weighting baseline; it does not establish the performance of full covariance-based risk parity.",
     "Fresh-directory reproduction on one computer is weaker than reproduction in an independently configured environment on another computer.",
-    "The Sepolia anchor commits one manifest digest; it establishes existence and timing, not the accuracy of the underlying data or code.",
+    "Both on-chain commitments record only a 32-byte digest and its metadata; they establish existence and timing, not the accuracy of the underlying data or code.",
+    "Sepolia's current gas schedule priced state creation well above the local simulated estimate, so the registry is economically heavier than the calldata anchor rather than cheaper.",
+    "The deployed contract source is not verified on the public explorer; the exact source, ABI and a runtime-code comparison are included in the package.",
 ])
 
 doc.add_heading("9. Work Plan to the Final Report", level=1)
 add_table(["Priority", "Task", "Expected output"], [
     ["1", "Reproduce the frozen package on a second computer with the recorded Python and package versions", "Independent audit log and environment comparison"],
-    ["2", "Verify the confirmed Sepolia anchor from an independent environment", "Independent calldata and receipt check"],
+    ["2", "Verify the calldata anchor and the registry entry from an independent environment", "Independent transaction and contract-state check"],
     ["3", "Complete limited robustness checks without further optimising for the holdout window", "Execution and stop-loss sensitivity tables"],
     ["4", "Consolidate figures, negative results, limitations and verification evidence", "Final report and reproducible result package"],
 ], [0.65, 3.9, 2.0])
-add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and the confirmed on-chain anchor, which are the central deliverables of this project.")
+add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and verification of the two on-chain commitments, which are the central deliverables of this project.")
 
 doc.add_heading("10. Interim Conclusion", level=1)
-add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and extending the confirmed anchor to a minimal registry contract rather than expanding the strategy search.")
+add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The audit trail now ends in two independent on-chain commitments: a confirmed calldata anchor and an ownerless registry contract holding the same digest. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and independent verification of both commitments rather than expanding the strategy search.")
 
 doc.add_heading("Appendix A. Reproduction Commands", level=1)
 add_text("The experiment package uses Python 3.12.4, NumPy 1.26.4 and pandas 2.2.2 for the recorded runs. The core commands are:")
-for command in ["python run_experiments.py", "python verify_run.py", "python manifest.py --tx 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd"]:
+for command in ["python run_experiments.py", "python verify_run.py", "python manifest.py --tx 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd", "python onchain/query_registry.py", "cd onchain && npx hardhat test"]:
     p = doc.add_paragraph()
     run = p.add_run(command)
     run.font.name = "Courier New"
     run.font.size = Pt(10)
-add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third verifies the confirmed Sepolia transaction against the manifest digest. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
+add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third verifies the confirmed Sepolia transaction against the manifest digest. The fourth reads the registry contract with an eth_call and sends nothing. The fifth runs the contract tests on a local simulated chain. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
 
 doc.add_heading("Appendix B. Result Package", level=1)
 add_bullets([
@@ -305,6 +313,7 @@ add_bullets([
     "One 256-row window-level summary table and one paired stop-loss comparison table.",
     "A frozen experiment configuration, dependency specification, data and code fingerprints, verification script and Sepolia anchoring script.",
     "One all-experiment manifest digest, its confirmed Sepolia receipt and the verification commands.",
+    "The DigestRegistry source, ABI, tests and deployment receipt with both Sepolia transactions, plus a read-only query script for the registered digest.",
 ])
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)

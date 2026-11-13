@@ -12,7 +12,7 @@
     "sha256": "8531dd814dc22c008042e030763faa19886fc8026e595767509b4a99b9515692",
     "n_records": 64,
     "scope": "all 64 record digests, both CSV artifact digests per run, code and data fingerprints, and summary.csv digest",
-    "anchor_mode": "one zero-value Sepolia transaction carrying this 32-byte digest to a public burn address"
+    "anchor_mode": "one zero-value Sepolia transaction carrying this 32-byte digest to a public burn address, plus the same digest registered in an ownerless DigestRegistry contract"
   },
   "chain_anchor": {
     "tx": "0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd",
@@ -27,6 +27,30 @@
     "gas_used": 17048,
     "receipt": "results/anchors/manifest_v1.anchor.json",
     "explorer": "https://sepolia.etherscan.io/tx/0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd"
+  },
+  "registry": {
+    "contract": "DigestRegistry",
+    "address": "0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E",
+    "chain_id": 11155111,
+    "deployer": "0xfc49a3FFFF36c69Da6f081d6d1389a15Af54C350",
+    "digest": "8531dd814dc22c008042e030763faa19886fc8026e595767509b4a99b9515692",
+    "label": "msbd5017.manifest.v1",
+    "deploy": {
+      "tx": "0xac8adf3df1d09730cccf024bc767548827108a84037185c78838ef3260cad33b",
+      "block_number": 12125187,
+      "gas_used": 4845716
+    },
+    "register": {
+      "tx": "0x171978015c652e279de779381706bb703f8f52d7841f479f4d6e44998e9e1477",
+      "block_number": 12125188,
+      "block_timestamp": 1794563508,
+      "gas_used": 352022
+    },
+    "runtime_code_bytes": 3000,
+    "runtime_code_matches_artifact": true,
+    "receipt": "onchain/deployments/sepolia.json",
+    "source_unverified_on_explorer": true,
+    "explorer": "https://sepolia.etherscan.io/address/0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E"
   },
   "frozen_environment": {
     "path": "D:\\VirtualEnvs\\msbd5017",
@@ -62,8 +86,12 @@
     "anchor_cli_real_record_preview": "blocked by local permission classifier; not retried",
     "read_only_rpc_preflight": "2026-11-13; chain_id 11155111; block 12123478; no key material read",
     "manifest_anchor_confirmed": "2026-11-13; chain_id 11155111; block 12124523; value 0; calldata equals manifest digest; receipt status 1",
-    "actual_transactions_broadcast": 1,
-    "anchor_receipts_present": 1
+    "actual_transactions_broadcast": 3,
+    "anchor_transactions_broadcast": 1,
+    "registry_transactions_broadcast": 2,
+    "anchor_receipts_present": 1,
+    "registry_deployment_confirmed": "2026-11-13; chain_id 11155111; block 12125187; runtime code byte-identical to compiled artifact; contract responds to exists and get",
+    "registry_registration_verified": "2026-11-13; block 12125188; exists(digest) true; registrant 0xfc49...C350; label msbd5017.manifest.v1; block and timestamp match the receipt"
   },
   "representative_records": [
     {
@@ -86,6 +114,9 @@
     "Earlier chain verification tests used mock RPC responses; the manifest anchor itself was verified against Sepolia RPC.",
     "The anchor establishes that the manifest existed by the anchor block; it does not prove data accuracy or code correctness.",
     "Individual run-record digests are bound to the anchored manifest rather than anchored separately.",
+    "Both on-chain commitments record only a 32-byte digest and its metadata; neither proves the accuracy of the underlying data or code.",
+    "Sepolia charged far more gas for state creation than the local simulated chain: 352,022 versus 93,962 for the same registration bytecode, so the registry is economically heavier than the calldata anchor.",
+    "The deployed contract source is not verified on Etherscan; the exact source, ABI and a runtime-code comparison are provided in the package.",
     "A real second-machine audit remains pending."
   ]
 }
