@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Build the interim report from verified result tables and figures."""
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -18,6 +19,7 @@ OUTPUT = ROOT / "report" / "MSBD5017_Trade1_Interim_Report.docx"
 
 summary = pd.read_csv(RESULTS / "summary.csv")
 comparison = pd.read_csv(RESULTS / "stop_loss_comparison.csv")
+diagnostics = json.loads((ROOT / "report" / "analysis" / "diagnostics.json").read_text(encoding="utf-8"))
 strategies = ["buy_and_hold_SPY", "equal_weight_monthly", "tsmom_12m", "inverse_volatility"]
 labels = {
     "buy_and_hold_SPY": "SPY buy-and-hold",
@@ -166,8 +168,8 @@ doc.add_page_break()
 
 doc.add_heading("Executive Summary", level=1)
 add_text("This project investigates whether a conventional multi-strategy portfolio back-test can be made independently reproducible and tamper-evident by combining deterministic run records with blockchain-anchored SHA-256 digests. The primary research object is the audit framework, not the identification of a trading strategy with the highest in-sample return.")
-add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, a Sepolia anchoring script and a minimal ownerless registry contract. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine. Five types of in-memory tampering produce different digests.")
-add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, or deepen subsequent drawdowns. The complete result set is committed by one confirmed Sepolia calldata transaction, and the same digest is registered in a deployed registry contract, while reproduction on a second physical computer remains pending.")
+add_text("The current implementation contains a daily long-only back-testing engine, three rule-based portfolio strategies and a SPY benchmark, transaction-cost and stop-loss experiments, canonical JSON records, data and code fingerprints, an independent reproduction script, a Sepolia anchoring script and a minimal ownerless registry contract. Sixty-four experiment configurations have been run across four evaluation windows, producing 256 window-level result sets. All 64 records reproduce exactly in a fresh-directory process on the development machine, and an independent replay on a second physical computer reproduced every performance metric. Six types of in-memory tampering produce different digests.")
+add_text("The financial results are deliberately treated as controlled test cases. Inverse volatility has the highest point-estimate baseline Sharpe ratio among the three portfolio rules, while time-series momentum has the lowest baseline drawdown; a paired block-bootstrap interval for the leading comparison, however, includes zero. Stop-loss overlays do not show a universal benefit: they sometimes reduce drawdowns, but can also reduce returns, increase turnover, deepen subsequent drawdowns, or sit out rebounds during the 20-session cooldown. The complete result set is committed by one confirmed Sepolia calldata transaction, and the same digest is registered in a deployed registry contract. The independent replay on a second computer (macOS, Apple Silicon, 14 November 2026) matched all 64 record metrics and all 256 window results, but produced a different manifest digest because the daily CSV text differs in the last printed decimal and in the sign of negative zero; this limit is documented rather than hidden.")
 
 doc.add_heading("1. Research Question and Scope", level=1)
 doc.add_heading("1.1 Core research question", level=2)
@@ -223,7 +225,7 @@ for strategy in strategies:
     rows.append([labels[strategy], pct(row["cagr"]), pct(row["volatility"]), f"{row['sharpe']:.3f}", pct(row["max_drawdown"]), f"{row['annual_turnover']:.2f}", pct(row["avg_cash"])])
 add_table(["Portfolio", "CAGR", "Volatility", "Sharpe", "Max DD", "Turnover", "Cash"], rows, [1.45, 0.7, 0.75, 0.65, 0.75, 0.75, 0.65])
 add_figure("baseline_nav.png", "Figure 2. Baseline NAV over the full descriptive window.")
-add_text("SPY has the highest full-sample CAGR but also the deepest drawdown. Inverse volatility has the highest Sharpe ratio among the three portfolio rules. Time-series momentum has the shallowest baseline drawdown and the lowest volatility, but its CAGR is substantially lower and its average cash allocation is approximately 29.35%.")
+add_text("SPY has the highest full-sample CAGR but also the deepest drawdown. Inverse volatility has the highest point-estimate Sharpe ratio among the three portfolio rules, but its paired difference from equal weight is not statistically separated in Section 7.4. Time-series momentum has the shallowest baseline drawdown and the lowest volatility, but its CAGR is substantially lower and its average cash allocation is approximately 29.35%.")
 add_figure("baseline_drawdown.png", "Figure 3. Baseline drawdowns over the full descriptive window.")
 
 doc.add_heading("5. Transaction-Cost Sensitivity", level=1)
@@ -257,29 +259,61 @@ add_table(["Check", "Current evidence", "Status"], [
     ["Strategy constraints", "Weight bounds, unchanged targets between decisions and truncation checks", "Passed"],
     ["Deterministic reproduction", "64 of 64 records recomputed field by field", "Passed"],
     ["Fresh-directory process", "64 of 64 records reproduced after copying the package to a new local directory", "Passed"],
-    ["Tamper detection", "Metric, cost, data fingerprint, strategy parameter and stop-loss parameter changes", "All detected"],
+    ["Tamper detection", "Metric, cost, data fingerprint, strategy parameter, execution-log commitment and stop-loss parameter changes", "All six detected"],
     ["Sepolia connectivity", "Read-only RPC returned chain ID 11155111", "Passed"],
     ["Manifest coverage", "One digest covers 64 records, 128 CSV artifacts, code and data fingerprints", "Passed"],
     ["Sepolia anchor", "Zero-value transaction 0x0cbd…6cfd at block 12124523; calldata and receipt verified", "Passed"],
     ["Registry deployment", "DigestRegistry at 0x139D…3F0E; runtime code byte-identical to the compiled artifact", "Passed"],
     ["Registry registration", "Digest 8531dd…5692 registered in block 12125188; exists and get verified", "Passed"],
-    ["Second-computer audit", "Independent reproduction on a separate physical machine", "Pending"],
+    ["Strict commitment check", "Read-only script re-derives the digest, then checks the anchor input, deploy bytecode, register calldata, runtime code, the register event and get(digest) on a Sepolia archive RPC", "Passed"],
+    ["Second-computer audit", "macOS arm64 replay of the frozen bundle on 14 November 2026: 64 of 64 records passed, 6 of 6 tamper cases detected", "Passed"],
+    ["Cross-machine metric equality", "All 64 records and 256 window results identical at six decimal places to summary.csv", "Passed"],
+    ["Cross-machine byte equality", "103 of 128 CSVs numerically equal but byte-different; rebuilt manifest f11660b5…27fd", "Not met"],
 ], [1.45, 4.15, 0.85])
 doc.add_heading("7.2 Interpretation of the evidence", level=2)
-add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. The manifest digest 8531dd…5692 is recorded in Sepolia transaction 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd, confirmed in block 12124523 with zero value and the digest as calldata. This establishes that the published package existed by that block. It does not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy, and the second-computer audit remains pending. The same digest is also stored in the DigestRegistry contract at 0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E, where exists and get answer directly from contract state, so a reader does not need to replay transaction input.")
+add_text("The completed checks demonstrate deterministic recomputation and digest sensitivity within the current development environment. The manifest digest 8531dd…5692 is recorded in Sepolia transaction 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd, confirmed in block 12124523 with zero value and the digest as calldata. This establishes that the published package existed by that block. It does not independently establish the truth of Yahoo Finance prices, the correctness of the code, or the economic value of a strategy. The same digest is also stored in the DigestRegistry contract at 0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E, where exists and get answer directly from contract state, so a reader does not need to replay transaction input.")
+add_text("The second-computer audit was completed on 14 November 2026 on macOS 26.6.2 (arm64) with Python 3.12.4, NumPy 1.26.4 and pandas 2.2.2, using an offline copy of the frozen bundle. The bundle hash matched the published value. In-place replay passed for all 64 records and detected all six tamper cases. A from-scratch regeneration of all 64 runs produced performance metrics and window results identical at six decimal places to the committed summary. The rebuilt manifest, however, is 36,468 bytes with digest f11660b5…27fd rather than 8531dd…5692, because 103 of the 128 CSV files differ in bytes: the drawdown column prints negative zero on one platform and positive zero on the other, and some values differ by one unit in the tenth decimal place.")
+add_text("The evidence therefore supports two distinct levels of reproduction. Numeric reproduction, which is what the reported results depend on, holds across platforms to the 1e-9 tolerance enforced by the verification script and to six decimal places in the published metrics. Byte-level reproduction holds between runs on the same platform but not across CPU and linear-algebra implementations. The on-chain digest commits to the exact bytes of the published package, so it remains a valid timestamped commitment to that artefact; it is not a platform-independent fingerprint of the numerical results. The limitation is recorded in Section 8 and in the second-machine acceptance record rather than concealed by weakening the check.")
 doc.add_heading("7.3 Deployed registry contract", level=2)
 add_text("The calldata anchor proves that a transaction carrying the digest was included, but it does not offer a direct query. DigestRegistry stores the commitment in contract state instead. The contract has no owner, no fees and no upgrade path; a digest can be registered once, with the registrant, block number and timestamp bound permanently, and a second registration of the same digest reverts with a custom error.")
 add_text("The contract was deployed to Sepolia in transaction 0xac8adf3df1d09730cccf024bc767548827108a84037185c78838ef3260cad33b (block 12125187, 4,845,716 gas) at address 0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E. The manifest digest 8531dd…5692 was then registered in transaction 0x171978015c652e279de779381706bb703f8f52d7841f479f4d6e44998e9e1477 (block 12125188, 352,022 gas) under the label msbd5017.manifest.v1. The registrant is 0xfc49…C350, the same account that sent the calldata anchor.")
 add_text("The deployed runtime code is 3,000 bytes and matches the compiled artifact byte for byte. A read-only call returns exists(digest) equal to true, and get(digest) returns the registrant, block number and timestamp recorded in the receipt. The registry is economically heavier than the calldata anchor: one registration costs 352,022 gas against 17,048 for the anchor transaction, a factor of 20.6, and deployment adds a one-time 4,845,716 gas. Sepolia's current gas schedule priced state creation well above the local simulated chain, which reports 93,962 and 700,552 for the same bytecode; the on-chain values are the ones actually paid. The registry therefore adds queryable state and enforced uniqueness, not lower cost, and it records only the digest and its metadata rather than the truth of the underlying results.")
+add_text("A separate read-only entry point, onchain/verify_commitments.py, makes the whole commitment chain fail-closed. It rebuilds the manifest from all 64 records and their 128 CSV artifacts, checks the anchor calldata, the deployment calldata against the compiled bytecode, the runtime code, the register calldata, the DigestRegistered event and get(digest), and exits non-zero on any mismatch. It selects a Sepolia archive endpoint that still serves the old receipts, reads no private key and sends no transaction.")
+doc.add_heading("7.4 Post-hoc diagnostics on frozen outputs", level=2)
+add_text("The diagnostics below read only the committed daily CSVs and summary table. They are post-hoc, are not part of the pre-registered 64-run grid, and do not change the manifest or either on-chain commitment.")
+diag_base = {row["strategy"]: row for row in diagnostics["baseline"]}
+diag_stop = {row["strategy"]: row for row in diagnostics["stop_loss_10pct"]}
+diag_cost = {row["strategy"]: row for row in diagnostics["cost_drag"]}
+diag_conc = {row["strategy"]: row for row in diagnostics["concentration"]}
+diag_boot = {row["role"]: row for row in diagnostics["bootstrap"]}
+diag_rows = []
+for strategy in strategies:
+    base = diag_base[strategy]
+    stop = diag_stop[strategy]
+    forward = "n/a" if stop["mean_forward_20_baseline"] is None else pct(stop["mean_forward_20_baseline"])
+    positive = "n/a" if stop["share_forward_positive"] is None else f"{stop['share_forward_positive']:.0%}"
+    diag_rows.append([
+        labels[strategy],
+        f"{base['annual_turnover']:.2f}",
+        pct(base["avg_cash"]),
+        str(stop["n_liquidations"]),
+        forward,
+        positive,
+    ])
+add_table(["Portfolio", "Turnover", "Avg cash", "10% stops", "Forward 20 sessions without stop", "Positive share"], diag_rows, [1.35, 0.65, 0.65, 0.65, 1.45, 0.75])
+add_text("Cash exposure is a first-order difference. Time-series momentum holds 29.35% cash on average, so under the zero-cash-return convention its Sharpe ratio is not directly comparable with the fully invested rules. The 10% overlay triggers four times for momentum, six times for inverse volatility, eight times for equal weight and ten times for SPY over twelve years. For the three portfolio rules, the same strategy without the stop would have gained 3.65% to 4.07% on average, in cumulative 20-session terms, after those liquidation dates; the positive share is 88% for equal weight, 100% for momentum and 67% for inverse volatility. The cooldown therefore often sat out a rebound rather than avoiding a decline. SPY is the exception: its average forward return is only +0.13%, and the February 2020 liquidation avoided a 14% decline.")
+add_text("Cost drag at 25 bp is -0.085, -0.377 and -0.258 percentage points for equal weight, momentum and inverse volatility, close to the turnover-implied -0.077, -0.355 and -0.235. Concentration is modest: inverse volatility's largest single-asset weight averages 22.3% and peaks at 29.4%, with no day above 40%, so a maximum-weight cap would not bind in this sample.")
+primary = diag_boot["primary"]
+add_text(f"The comparison shown as primary is inverse volatility minus equal weight at 5 bp; it was designated as the single primary comparison before the bootstrap, but because the point estimates had already been observed, it remains a post-hoc choice rather than a pre-registered test. The observed Sharpe difference is {primary['observed_difference']:+.3f} ({primary['observed_sharpe_left']:.3f} against {primary['observed_sharpe_right']:.3f}); the 95% circular block-bootstrap interval with 20-session blocks, 10,000 paired replications and seed 5017 is [{primary['ci95_low']:+.3f}, {primary['ci95_high']:+.3f}], with {primary['share_draws_positive']:.1%} of draws positive. Because the interval includes zero, the report treats the Sharpe ranking as a point estimate rather than a statistically separated result. The two secondary comparisons are descriptive and also include zero.")
 
 doc.add_heading("8. Limitations", level=1)
 add_bullets([
     "Adjusted-close execution is a transparent daily proxy rather than a full open, VWAP, bid–ask spread or market-impact model.",
     "Cash earns zero and the Sharpe ratio uses a zero risk-free rate; alternative cash-rate conventions may change comparisons, especially for time-series momentum.",
     "The six-ETF universe is fixed using currently liquid instruments and does not model historical universe selection or survivorship.",
-    "The stop-loss grid creates multiple comparisons. No statistical significance or bootstrap confidence interval is claimed at this stage.",
+    "The stop-loss grid creates multiple comparisons. One paired block-bootstrap interval is reported in Section 7.4; it is a post-hoc comparison, not a multiple-testing correction across the 64 runs, and the secondary comparisons are descriptive.",
     "Inverse volatility is only a simple risk-weighting baseline; it does not establish the performance of full covariance-based risk parity.",
-    "Fresh-directory reproduction on one computer is weaker than reproduction in an independently configured environment on another computer.",
+    "Byte-level reproducibility depends on the platform: the macOS replay produced identical metrics but a different manifest digest (f11660b5…27fd) because CSV text differs in printed decimals and negative-zero signs.",
     "Both on-chain commitments record only a 32-byte digest and its metadata; they establish existence and timing, not the accuracy of the underlying data or code.",
     "Sepolia's current gas schedule priced state creation well above the local simulated estimate, so the registry is economically heavier than the calldata anchor rather than cheaper.",
     "The deployed contract source is not verified on the public explorer; the exact source, ABI and a runtime-code comparison are included in the package.",
@@ -287,33 +321,35 @@ add_bullets([
 
 doc.add_heading("9. Work Plan to the Final Report", level=1)
 add_table(["Priority", "Task", "Expected output"], [
-    ["1", "Reproduce the frozen package on a second computer with the recorded Python and package versions", "Independent audit log and environment comparison"],
-    ["2", "Verify the calldata anchor and the registry entry from an independent environment", "Independent transaction and contract-state check"],
-    ["3", "Complete limited robustness checks without further optimising for the holdout window", "Execution and stop-loss sensitivity tables"],
-    ["4", "Consolidate figures, negative results, limitations and verification evidence", "Final report and reproducible result package"],
+    ["1", "Decide whether to bind metrics in canonical fixed-point text so that the manifest digest is platform-independent, or to keep byte-level binding and state the platform scope explicitly", "Revised record and manifest specification, if adopted"],
+    ["2", "Extend robustness checks beyond the single post-hoc bootstrap comparison without optimising for the holdout window", "Execution and stop-loss sensitivity tables"],
+    ["3", "Consolidate figures, negative results, limitations and the second-machine evidence", "Final report and reproducible result package"],
 ], [0.65, 3.9, 2.0])
-add_text("Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace completion of the independent audit and verification of the two on-chain commitments, which are the central deliverables of this project.")
+add_text("The second machine has already replayed all 64 records and independently re-checked both on-chain commitments, so the audit itself is no longer outstanding. Full risk parity, additional execution models and agent-based automation remain optional extensions. They will not displace the final report and the resolution of the byte-level binding question, which are the central deliverables of this project.")
 
 doc.add_heading("10. Interim Conclusion", level=1)
-add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The audit trail now ends in two independent on-chain commitments: a confirmed calldata anchor and an ownerless registry contract holding the same digest. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on independent cross-machine reproduction and independent verification of both commitments rather than expanding the strategy search.")
+add_text("The project now has a functioning deterministic back-test and audit pipeline with a broad, pre-specified experiment set. The main engineering and methodological foundations are in place: delayed execution, drift-aware accounting, cost and stop-loss overlays, canonical records, code and data fingerprints, exact local reproduction and tamper detection. The audit trail now ends in two independent on-chain commitments: a confirmed calldata anchor and an ownerless registry contract holding the same digest. Both were re-checked from the second machine. That machine reproduced all 64 records and all 256 window results at the reported precision, and detected all six tamper cases, which moves the audit from same-machine determinism to independent numeric reproduction. The one remaining bound is byte-level: the same numbers printed on different hardware produce a different manifest digest, so the on-chain commitment fixes the published artefact rather than a platform-independent number. The preliminary financial experiments show why result credibility should not be confused with favourable performance: several stop-loss configurations produce adverse or unstable outcomes, and all of these outcomes remain reproducible and auditable. The final stage will focus on the binding specification and the final report rather than expanding the strategy search.")
 
 doc.add_heading("Appendix A. Reproduction Commands", level=1)
 add_text("The experiment package uses Python 3.12.4, NumPy 1.26.4 and pandas 2.2.2 for the recorded runs. The core commands are:")
-for command in ["python run_experiments.py", "python verify_run.py", "python manifest.py --tx 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd", "python onchain/query_registry.py", "cd onchain && npx hardhat test"]:
+for command in ["python run_experiments.py", "python verify_run.py", "python build_stop_loss_comparison.py --check", "python manifest.py --tx 0x0cbdbe4813ef47cddf95348f9535d431a8874fb768145193edd1a45c56ab6cfd", "python onchain/verify_commitments.py", "python onchain/query_registry.py", "cd onchain && npx hardhat test"]:
     p = doc.add_paragraph()
     run = p.add_run(command)
     run.font.name = "Courier New"
     run.font.size = Pt(10)
-add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third verifies the confirmed Sepolia transaction against the manifest digest. The fourth reads the registry contract with an eth_call and sends nothing. The fifth runs the contract tests on a local simulated chain. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
+add_text("The first command generates the frozen experiment set. The second recomputes records and performs in-memory tamper demonstrations. The third rebuilds the paired stop-loss table from summary.csv and checks the existing file byte for byte. The fourth verifies the confirmed Sepolia transaction against the manifest digest. The fifth performs the fail-closed check of every local and on-chain commitment, using a Sepolia archive endpoint that still serves the old receipts. The sixth reads the registry contract with an eth_call, and the seventh runs the contract tests on a local simulated chain. Broadcasting is separately protected by an explicit --broadcast argument and is not performed by the verification commands.")
+add_text("The second-machine audit used the same commands on an offline copy of the bundle, preceded by a SHA-256 check of the bundle itself and followed by a full regeneration in a new directory. Its logs, environment record and acceptance record are stored in report/evidence/macos_replay_2026-11-14/ inside the repository.")
 
 doc.add_heading("Appendix B. Result Package", level=1)
 add_bullets([
     "64 canonical run-record JSON files and 64 SHA-256 sidecar files.",
     "64 primary-window daily CSV files and 64 full-panel log CSV files containing NAV, returns, drawdowns, turnover, rebalance flags, stop events, cash and asset weights.",
-    "One 256-row window-level summary table and one paired stop-loss comparison table.",
+    "One 256-row window-level summary table and one paired stop-loss comparison table, plus a generator that rebuilds the comparison from summary.csv.",
     "A frozen experiment configuration, dependency specification, data and code fingerprints, verification script and Sepolia anchoring script.",
     "One all-experiment manifest digest, its confirmed Sepolia receipt and the verification commands.",
-    "The DigestRegistry source, ABI, tests and deployment receipt with both Sepolia transactions, plus a read-only query script for the registered digest.",
+    "The DigestRegistry source, ABI, tests and deployment receipt with both Sepolia transactions, plus a fail-closed commitment verifier and a read-only query script for the registered digest.",
+    "The second-machine evidence: environment record, verification log, regeneration log, contract-test log, acceptance record and a summary JSON, all under report/evidence/macos_replay_2026-11-14/.",
+    "A derived post-hoc diagnostics script, JSON and Markdown table under report/analysis/; these are not covered by the manifest and make no on-chain claim.",
 ])
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
