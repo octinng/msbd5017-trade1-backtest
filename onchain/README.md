@@ -22,13 +22,21 @@ on-chain lets a reader ask "is this digest committed?" without replaying history
 
 ```
 contracts/DigestRegistry.sol   contract
+contracts/MerkleRegistry.sol   per-run Merkle root registry + on-chain inclusion proofs
 test/DigestRegistry.ts         Hardhat + mocha tests (local simulated chain only)
+test/MerkleRegistry.ts         Merkle tests: rebuild tree in TS, verify all 64 proofs
 scripts/deploy-and-register.ts deploy, register the manifest digest, write the receipt
 scripts/deploy-registry.ts     deploy only
 scripts/register-digest.ts     register in an existing registry
+scripts/deploy-merkle-registry.ts  deploy MerkleRegistry + register the tree root
 scripts/gas-comparison.ts      deploy + register gas against the calldata anchor
 abi/DigestRegistry.json        ABI used by the Python verifier
+abi/MerkleRegistry.json        ABI used by the Merkle verifier
 query_registry.py              read-only lookup against Sepolia
+verify_commitments.py          strict read-only check of the manifest commitments
+verify_merkle.py               strict read-only check of the Merkle commitments
+deployments/sepolia.json       DigestRegistry receipt
+deployments/sepolia-merkle.json  MerkleRegistry receipt
 ```
 
 ## Tests
@@ -42,7 +50,52 @@ npx hardhat run scripts/gas-comparison.ts
 
 `test/DigestRegistry.ts` reads `../results/manifest_v1.sha256` and
 `../results/anchors/manifest_v1.anchor.json`, so the digest exercised by the tests is
-the same one already committed on Sepolia.
+the same one already committed on Sepolia. `test/MerkleRegistry.ts` rebuilds the tree
+independently in TypeScript from `../merkle/tree_v1.json` and checks all 64 inclusion
+proofs on the simulated chain. The suite is 13 tests (6 DigestRegistry + 7 MerkleRegistry).
+
+## Merkle layer (per-run proofs)
+
+The manifest digest commits the whole collection at once. `MerkleRegistry` adds
+per-run granularity without touching any frozen artifact:
+
+- `merkle.py` (repo root) builds a SHA-256 Merkle tree over the 64 record files in
+  manifest order. Leaves are the record-file digests; nodes are
+  `sha256(left || right)` with no pair sorting. 64 leaves give a perfect tree of
+  depth 6. Outputs: `merkle/tree_v1.json` and `merkle/proofs/<run_id>.proof.json`
+  (6 sibling hashes + leaf index each).
+- `MerkleRegistry.registerRoot(bytes32 root, uint256 leafCount, string label)` stores
+  the root once (leaf count must be a power of two); `rootExists` / `getRoot` query it.
+- `verifyInclusion(root, leaf, proof, index)` is a pure view: it recomputes the root
+  from the leaf and the proof using the SHA-256 precompile and returns whether it
+  matches the registered root. A reviewer can prove any single run belongs to the
+  committed collection with 6 hashes, without downloading the other 63 records.
+
+Tree root: `10120357661d764684e5490ac63f47e5b870bc9b053b67b00e2ac5c7047b87b5`,
+label `msbd5017.merkle.v1`, source manifest `8531dd81...5692`.
+
+```shell
+python merkle.py build        # rebuild tree + all proofs from the frozen records
+python merkle.py verify       # local check of every proof against the tree
+python merkle.py demo-tamper  # show a modified record failing its proof
+python onchain/verify_merkle.py   # strict read-only check against Sepolia
+```
+
+### MerkleRegistry deployment (2026-11-17, signed via MetaMask)
+
+- contract `0x2ccc1d9914b14299ec6b5916e6951056fd47c20a`
+- deploy tx `0x0755730e1ac8cba5130d17e825d367ca5727ba1a0e19946678c7b72197211f6d`, block 12155290, gas 7,432,121
+- register tx `0x8d9c5c5621b2e06709dcbea8b0eaf6096e3d916e809d683b981a88dd9c350b05`, block 12155292, gas 462,964
+- receipt `onchain/deployments/sepolia-merkle.json`
+
+`verify_merkle.py` rebuilds the tree locally, checks all 64 disk proofs, then reads
+Sepolia only: deploy/register calldata, `RootRegistered` event, runtime bytecode vs
+the compiled artifact, `rootExists` / `getRoot`, and 64 `eth_call` invocations of
+`verifyInclusion`. Any mismatch exits non-zero; nothing is broadcast.
+
+Registering the root costs 462,964 gas vs 352,022 for the single-digest register
+(1.32x) and buys 64 individually provable runs. `verifyInclusion` itself is a free
+`eth_call`; no transaction is needed to check a proof.
 
 ## Measured gas
 
