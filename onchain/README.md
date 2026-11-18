@@ -75,8 +75,10 @@ Tree root: `10120357661d764684e5490ac63f47e5b870bc9b053b67b00e2ac5c7047b87b5`,
 label `msbd5017.merkle.v1`, source manifest `8531dd81...5692`.
 
 ```shell
-python merkle.py build        # rebuild tree + all proofs from the frozen records
-python merkle.py verify       # local check of every proof against the tree
+python merkle.py build        # rebuild only merkle/tree_v1.json from the frozen records
+python merkle.py prove-all    # write all 64 inclusion proofs
+python merkle.py check        # rebuild the tree and check every disk proof
+python merkle.py verify equal_weight_monthly__lag1__cost5p0000  # check one proof
 python merkle.py demo-tamper  # show a modified record failing its proof
 python onchain/verify_merkle.py   # strict read-only check against Sepolia
 ```
@@ -88,10 +90,27 @@ python onchain/verify_merkle.py   # strict read-only check against Sepolia
 - register tx `0x8d9c5c5621b2e06709dcbea8b0eaf6096e3d916e809d683b981a88dd9c350b05`, block 12155292, gas 462,964
 - receipt `onchain/deployments/sepolia-merkle.json`
 
-`verify_merkle.py` rebuilds the tree locally, checks all 64 disk proofs, then reads
-Sepolia only: deploy/register calldata, `RootRegistered` event, runtime bytecode vs
-the compiled artifact, `rootExists` / `getRoot`, and 64 `eth_call` invocations of
+`verify_merkle.py` rebuilds the tree locally, checks all 64 disk proofs and the
+source-manifest binding, then reads Sepolia only: deployment calldata and receipt,
+registration calldata and receipt, `RootRegistered` event, runtime bytecode vs the
+compiled artifact, `rootExists` / `getRoot`, and 64 `eth_call` invocations of
 `verifyInclusion`. Any mismatch exits non-zero; nothing is broadcast.
+
+By default the expected root, address and transaction hashes come from the local tree
+and deployment receipt. For an independently pinned check, supply values saved outside
+the working tree (the values below are the published v1 commitment):
+
+```shell
+python onchain/verify_merkle.py \
+  --expected-root 0x10120357661d764684e5490ac63f47e5b870bc9b053b67b00e2ac5c7047b87b5 \
+  --registry-address 0x2ccc1d9914b14299ec6b5916e6951056fd47c20a \
+  --deploy-tx 0x0755730e1ac8cba5130d17e825d367ca5727ba1a0e19946678c7b72197211f6d \
+  --register-tx 0x8d9c5c5621b2e06709dcbea8b0eaf6096e3d916e809d683b981a88dd9c350b05
+```
+
+The verifier compares those external values with the local metadata before making any
+chain reads, then uses them for the RPC checks. This prevents a replaced local receipt
+from silently becoming the trust root.
 
 Registering the root costs 462,964 gas vs 352,022 for the single-digest register
 (1.32x) and buys 64 individually provable runs. `verifyInclusion` itself is a free
