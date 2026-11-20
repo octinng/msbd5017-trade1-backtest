@@ -14,12 +14,12 @@ from docx.shared import Inches, Mm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
-FIGURES = ROOT / "report" / "figures"
-OUTPUT = ROOT / "report" / "MSBD5017_Trade1_Interim_Report.docx"
+FIGURES = ROOT / "interim" / "figures"
+OUTPUT = ROOT / "interim" / "MSBD5017_Trade1_Interim_Report.docx"
 
 summary = pd.read_csv(RESULTS / "summary.csv")
 comparison = pd.read_csv(RESULTS / "stop_loss_comparison.csv")
-diagnostics = json.loads((ROOT / "report" / "analysis" / "diagnostics.json").read_text(encoding="utf-8"))
+diagnostics = json.loads((ROOT / "interim" / "analysis" / "diagnostics.json").read_text(encoding="utf-8"))
 strategies = ["buy_and_hold_SPY", "equal_weight_monthly", "tsmom_12m", "inverse_volatility"]
 labels = {
     "buy_and_hold_SPY": "SPY buy-and-hold",
@@ -358,7 +358,7 @@ for command in commands:
     run.font.name = "Courier New"
     run.font.size = Pt(10)
 add_text("The original commands regenerate the frozen experiment set, recompute records, check the derived stop-loss table and verify the calldata and DigestRegistry commitments. The Merkle commands rebuild the tree and all 64 proofs, check them locally, demonstrate tamper failure and verify the externally pinned Sepolia commitment. The final command runs all 13 contract tests on a local simulated chain. Verification is read-only: no private key is loaded and no transaction is broadcast.")
-add_text("The second-machine audit on 14 November 2026 used the original reproduction and commitment commands available in its frozen offline bundle, preceded by a SHA-256 check of the bundle itself and followed by a full regeneration in a new directory. The later Merkle build, proof and verification commands were run on the development machine on 17–18 November and are not claimed as second-machine evidence. The second-machine logs, environment record and acceptance record are stored in report/evidence/macos_replay_2026-11-14/.")
+add_text("The second-machine audit on 14 November 2026 used the original reproduction and commitment commands available in its frozen offline bundle, preceded by a SHA-256 check of the bundle itself and followed by a full regeneration in a new directory. The later Merkle build, proof and verification commands were run on the development machine on 17–18 November and are not claimed as second-machine evidence. The second-machine logs, environment record and acceptance record are stored in interim/evidence/macos_replay_2026-11-14/.")
 
 doc.add_heading("Appendix B. Result Package", level=1)
 add_bullets([
@@ -369,8 +369,8 @@ add_bullets([
     "One all-experiment manifest digest, its confirmed Sepolia receipt and the verification commands.",
     "The DigestRegistry source, ABI, tests and deployment receipt with both Sepolia transactions, plus a fail-closed commitment verifier and a read-only query script for the registered digest.",
     "The 64-leaf Merkle tree, 64 per-run proof files, MerkleRegistry source, ABI and deployment receipt, plus Python and TypeScript proof checks and an externally pinnable read-only Sepolia verifier.",
-    "The second-machine evidence: environment record, verification log, regeneration log, contract-test log, acceptance record and a summary JSON, all under report/evidence/macos_replay_2026-11-14/.",
-    "A derived post-hoc diagnostics script, JSON and Markdown table under report/analysis/; these are not covered by the manifest and make no on-chain claim.",
+    "The second-machine evidence: environment record, verification log, regeneration log, contract-test log, acceptance record and a summary JSON, all under interim/evidence/macos_replay_2026-11-14/.",
+    "A derived post-hoc diagnostics script, JSON and Markdown table under interim/analysis/; these are not covered by the manifest and make no on-chain claim.",
 ])
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)

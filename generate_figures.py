@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
-FIGURES = ROOT / "report" / "figures"
+FIGURES = ROOT / "interim" / "figures"
 FIGURES.mkdir(parents=True, exist_ok=True)
 
 STRATEGIES = ["buy_and_hold_SPY", "equal_weight_monthly", "tsmom_12m", "inverse_volatility"]

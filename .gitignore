@@ -6,7 +6,7 @@ venv/
 .env
 .env.*
 *.log
-!report/evidence/macos_replay_2026-11-14/*.log
+!interim/evidence/macos_replay_2026-11-14/*.log
 .DS_Store
 Thumbs.db
 

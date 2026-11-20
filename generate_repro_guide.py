@@ -12,7 +12,7 @@ from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT = ROOT / "report" / "MSBD5017_Trade1_Reproduction_Guide_macOS.docx"
+OUTPUT = ROOT / "interim" / "MSBD5017_Trade1_Reproduction_Guide_macOS.docx"
 
 doc = Document()
 section = doc.sections[0]
