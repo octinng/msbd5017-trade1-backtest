@@ -194,6 +194,17 @@ Read-only checks, requiring RPC connectivity but no private key:
 
 `verifyInclusion` via `eth_call` sends no transaction and pays no transaction gas. Offline reports do not assert current chain state. Any new Sepolia transaction requires individual explicit authorization after reviewing its exact root/count/label/address and fees. Explorer source publication and GitHub visibility changes need separate authorization. No private keys, seed phrases, keystores or secret environment values are needed for local auditing.
 
+## Authorized public delivery (2026-12-04)
+
+The repository is public at [GitHub](https://github.com/octinng/msbd5017-trade1-backtest); technical delivery commit `2dddd57` was pushed to `main` after credential-pattern checks of tracked history and selected new files. The inherited uncommitted interim presentation and local-only duplicate output packages were not included. These checks are not a guarantee that every possible sensitive string is absent.
+
+Both existing Sepolia contracts now display **Source Code Verified — Exact Match**:
+
+- [DigestRegistry](https://sepolia.etherscan.io/address/0x139D8d14bFCFe5895cde818d0693bD946BaF3F0E#code)
+- [MerkleRegistry](https://sepolia.etherscan.io/address/0x2ccc1d9914b14299ec6b5916e6951056fd47c20a#code)
+
+Verification used the prepared Standard JSON inputs, Solidity `v0.8.34+commit.80d5c536`, optimizer disabled, Osaka EVM and MIT license, with no constructor arguments. It published source/compiler information only: no redeployment, registration, signing or transaction occurred. Explorer bytecode matching is not a fresh audit of registry state or inclusion proofs. New independent Mac execution and semantic v2 registration remain pending; the latter still requires transaction-specific approval. The separate delivery record is `audit_ext/evidence/publication_2026-12-04.json`.
+
 ## Current local acceptance
 
 The repaired 2026-12-04 implementation passed 236 Python tests (34 legacy and 202 extension), all 64 baseline replay checks, the 22-case tamper matrix, the retained 64-run candidate comparison and 30 local EDR contract tests. Both complete 64-record semantic packages have the same declared-scope root. The 32-run execution-lag experiment and local source-verification materials were separately checked. The full scope, actual invocations, source fingerprints and unverified work are recorded in [the local evidence index](audit_ext/evidence/README.md).
